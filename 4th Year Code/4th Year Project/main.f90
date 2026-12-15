@@ -328,6 +328,10 @@ Do while ((CurrentTime / year) < length)
     v(:,:,0) = v(:,:,2)
     a(:,:,0) = a(:,:,2)
     counter = counter + 1
+    !Keep track of how much time has elapsed. This must use the step just taken,
+    !before the timestep is doubled below
+    CurrentTime = CurrentTime + Step
+    t = t + 1
 
     !Check if predictor and corrector agree to overly precise level
     If (PCerror < (relerr * 0.01)) then
@@ -390,10 +394,6 @@ Do while ((CurrentTime / year) < length)
 
 
     End If
-
-!Keep track of how much time has elapsed
-CurrentTime = CurrentTime + Step
-t = t + 1
 
 !Mechanism for printing out a progress update in 20% increments
 !Can probably be done in a better way
