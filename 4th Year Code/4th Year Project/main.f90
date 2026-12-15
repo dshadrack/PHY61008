@@ -8,7 +8,7 @@ Implicit none
 doubleprecision :: r(0:6,0:2,0:2),v(0:6,0:2,-6:2),a(0:6,0:2,-6:2), ai(0:6,0:2,0:1), vi(0:6,0:2,0:1),pcu, munit,runit,tunit,vunit
 doubleprecision :: G, M(0:6),s(0:6,0:6), d(0:6,0:6,0:2), AU, E0,E1,Vabs_Squared(0:6),COM(0:2),Mtot,Cov(0:2), Aerr, Verr
 doubleprecision :: P(0:6), Theta(1:6), pi, Msol, TimeFactor, CurrentTime,Step, year, Small, relerr,length,PCerror,start,finish
-Integer(8) :: i,j,k,t,done, n, Logging, counter, frac,systime
+Integer(8) :: i,j,k,t,done, n, Logging, counter, frac,systime, nreject
 !Assign constant values
 Do
 n = 7
@@ -18,6 +18,7 @@ AU = 1.496e11
 G = 1*6.67408e-11
 pi = 4.*atan(1.)
 counter = 0
+nreject = 0
 Small = 1.0e-10
 relerr = 5.0e-12
 frac = 0
@@ -202,9 +203,10 @@ Do k = 0,3
     !Keep track of time elapsed
     t = t+1
     CurrentTime = CurrentTime + Step
-    counter = counter + 1
-
 End Do
+!Bootstrap leaves 5 equally spaced history points (-4..0), one more than
+!straight after a timestep change
+counter = 1
 
 !Ask for user defined parameters
 
@@ -277,14 +279,6 @@ Do while ((CurrentTime / year) < length)
     End Do
 
 
-    !Shift all datapoints one step backwards
-    v(:,:,-6:0) = v(:,:,-5:1)
-    a(:,:,-6:0) = a(:,:,-5:1)
-    r(:,:,0) = r(:,:,2)
-    v(:,:,0) = v(:,:,2)
-    a(:,:,0) = a(:,:,2)
-
-
     !Find the largest discrepancy between predictor and corrector
     !Errors are measured per body using vector magnitudes, not per xyz component:
     !a component passing through zero would otherwise make the relative error
@@ -300,11 +294,45 @@ Do while ((CurrentTime / year) < length)
 
     PCerror = (19./270.) * max(PCerror, Aerr, Verr)
 
+    !Reject the step if predictor and corrector disagree by too much: rebuild the
+    !history at half the spacing, halve the timestep and redo the step from the
+    !unchanged state at index 0. Halving interpolates from 5 equally spaced
+    !history points (-4..0); straight after a timestep change only 4 exist, and
+    !each accepted step since then (counted by counter) adds one more
+    If ((PCerror > relerr) .and. (counter >= 1)) then
+        ai(:,:,0) = (1./128.) * (-5.* a(:,:,-4) + 28.* a(:,:,-3) - 70.* a(:,:,-2) + 140.* a(:,:,-1) + 35.* a(:,:,0))
+        ai(:,:,1) = (1./128.) * (3.* a(:,:,-4) - 20.* a(:,:,-3) + 90.* a(:,:,-2) + 60.* a(:,:,-1) - 5.* a(:,:,0))
+
+        vi(:,:,0) = (1./128.) * (-5.* v(:,:,-4) + 28.* v(:,:,-3) - 70.* v(:,:,-2) + 140.* v(:,:,-1) + 35.* v(:,:,0))
+        vi(:,:,1) = (1./128.) * (3.* v(:,:,-4) - 20.* v(:,:,-3) + 90.* v(:,:,-2) + 60.* v(:,:,-1) - 5.* v(:,:,0))
+
+        a(:,:,-2) = a(:,:,-1)
+        a(:,:,-1) = ai(:,:,0)
+        a(:,:,-3) = ai(:,:,1)
+
+        v(:,:,-2) = v(:,:,-1)
+        v(:,:,-1) = vi(:,:,0)
+        v(:,:,-3) = vi(:,:,1)
+
+        Step = Step * 0.5
+        counter = 0
+        nreject = nreject + 1
+        !write(6,*) "Rejected step, shrinking dt to", Step, t, PCerror
+        Cycle
+    End If
+
+    !Step accepted: shift all datapoints one step backwards
+    v(:,:,-6:0) = v(:,:,-5:1)
+    a(:,:,-6:0) = a(:,:,-5:1)
+    r(:,:,0) = r(:,:,2)
+    v(:,:,0) = v(:,:,2)
+    a(:,:,0) = a(:,:,2)
+    counter = counter + 1
 
     !Check if predictor and corrector agree to overly precise level
-    If ((PCerror <(relerr * 0.01))) then
+    If (PCerror < (relerr * 0.01)) then
         !Ensure there are enough previous points in memory
-        If ((counter >= 7)) then
+        If (counter >= 7) then
 
             !Omit every second historic point
             a(:,:,-1) = a(:,:,-2)
@@ -318,35 +346,9 @@ Do while ((CurrentTime / year) < length)
             !Double the timestep and reset the counter
             Step = Step * 2.
             counter = 0
-            !write(6,*) "Growing dt to ", Step, t, (maxval(abs(r(:,:,2) - r(:,:,1))/ (abs(r(:,:,2)) + Small)) )
-        End If
-    else
-
-       If (PCerror > relerr) then
-            If (counter >= 4) then
-                ai(:,:,0) = (1./128.) * (-5.* a(:,:,-4) + 28.* a(:,:,-3) - 70.* a(:,:,-2) + 140.* a(:,:,-1) + 35.* a(:,:,0))
-                ai(:,:,1) = (1./128.) * (3.* a(:,:,-4) - 20.* a(:,:,-3) + 90.* a(:,:,-2) + 60.* a(:,:,-1) - 5.* a(:,:,0))
-
-                vi(:,:,0) = (1./128.) * (-5.* v(:,:,-4) + 28.* v(:,:,-3) - 70.* v(:,:,-2) + 140.* v(:,:,-1) + 35.* v(:,:,0))
-                vi(:,:,1) = (1./128.) * (3.* v(:,:,-4) - 20.* v(:,:,-3) + 90.* v(:,:,-2) + 60.* v(:,:,-1) - 5.* v(:,:,0))
-
-                a(:,:,-2) = a(:,:,-1)
-                a(:,:,-1) = ai(:,:,0)
-                a(:,:,-3) = ai(:,:,1)
-
-                v(:,:,-2) = v(:,:,-1)
-                v(:,:,-1) = vi(:,:,0)
-                v(:,:,-3) = vi(:,:,1)
-
-
-                Step = Step * 0.5
-                counter = 0
-                !write(6,*) "Shrinking dt to", Step,t, (maxval(abs(r(:,:,2) - r(:,:,1))/ (abs(r(:,:,2)) + Small)))
-            end if
+            !write(6,*) "Growing dt to ", Step, t, PCerror
         End If
     End If
-!
-    counter = counter + 1
 
     !Write Every 2000th step to log files
     If ((Mod(t,2000) == 0) .and. (Logging == 1)) then
@@ -490,6 +492,7 @@ Write(6,*) "Percentage of Initial Energy Retained (Indicative of Sim Accuracy)"
 write(6,*) E1/E0 * 100
 Write(6,*) Step
 Write(6,*) t
+Write(6,*) "Rejected (redone) steps", nreject
 !Stops program from closing automatically
 Write(6,*) ""
 Write(6,*) "Clock Time (s) ~", (Time() - systime)
