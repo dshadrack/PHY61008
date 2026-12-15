@@ -197,6 +197,8 @@ Do k = 0,3
     !Shift all datapoints backwards in time one step
     a(:,:,-6:0) = a(:,:,-5:1)
     v(:,:,-6:0) = v(:,:,-5:1)
+    !Advance positions too, so r stays in step with the v and a histories
+    r(:,:,0) = r(:,:,1)
     !Keep track of time elapsed
     t = t+1
     CurrentTime = CurrentTime + Step
@@ -284,12 +286,19 @@ Do while ((CurrentTime / year) < length)
 
 
     !Find the largest discrepancy between predictor and corrector
-    PCerror = (19./270.) * (maxval(  abs( r(:,:,2) - r(:,:,1) )/(abs(r(:,:,2))+ Small )  ))
-    Aerr = (19./270.) * (maxval(  abs( a(:,:,2) - a(:,:,1) )/(abs(a(:,:,2))+ Small )  ))
-    Verr = (19./270.) * (maxval(  abs( v(:,:,2) - v(:,:,1) )/(abs(v(:,:,2))+ Small )  ))
+    !Errors are measured per body using vector magnitudes, not per xyz component:
+    !a component passing through zero would otherwise make the relative error
+    !blow up and force needless timestep halvings
+    PCerror = 0.
+    Aerr = 0.
+    Verr = 0.
+    Do i = 0,n-1
+        PCerror = max(PCerror, sqrt(sum((r(i,:,2) - r(i,:,1))**2)) / (sqrt(sum(r(i,:,2)**2)) + Small))
+        Aerr = max(Aerr, sqrt(sum((a(i,:,2) - a(i,:,1))**2)) / (sqrt(sum(a(i,:,2)**2)) + Small))
+        Verr = max(Verr, sqrt(sum((v(i,:,2) - v(i,:,1))**2)) / (sqrt(sum(v(i,:,2)**2)) + Small))
+    End Do
 
-    PCerror = max(Aerr,PCerror)
-    PCerror = max(Verr,PCerror)
+    PCerror = (19./270.) * max(PCerror, Aerr, Verr)
 
 
     !Check if predictor and corrector agree to overly precise level
