@@ -12,7 +12,8 @@ Needs gfortran.
     ./nbody                             # answer questions instead
 
 If the compiler's threads library is missing (as on some Windows installs), use
-`make OPENMP=`. The Code::Blocks project also builds it, without OpenMP.
+`make OPENMP=`. The Code::Blocks project lists the same files, without
+OpenMP, but has not been tested since they were added.
 
 ## Which integrator?
 
@@ -52,7 +53,7 @@ then `/`. Lines starting with `!` are comments.
 | `eta` | 0.3 | Step size factor; smaller is more careful (`radau`) |
 
 Set `OMP_NUM_THREADS` to limit how many cores are used. It affects `runs`, and
-single runs of `abm`, `abm_block` or `radau` with more than 128 bodies.
+single runs of `abm`, `abm_block` or `radau` with more than 128 massive bodies.
 
 **Energy is not enough to judge a result.** It says little about where along its
 orbit a planet has got to. Use `check_positions` when that matters.

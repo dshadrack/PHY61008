@@ -4,12 +4,21 @@ module forces
     use body_system
     implicit none
 
-    !Above this many massive bodies the force loop is vectorised and shared
-    !between OpenMP threads. Below it, starting the threads costs more than the
-    !work they would share
+    !Up to this many massive bodies the forces are always worked out on one
+    !thread: starting more costs longer than the work they would share
     integer, parameter :: parallel_threshold = 128
 
 contains
+
+    !Threads worth using for one force calculation
+    function threads_for(sys) result(threads)
+        !$ use omp_lib
+        type(nbody_system), intent(in) :: sys
+        integer :: threads
+        threads = 1
+        if (sys%nmassive <= parallel_threshold) return
+        !$ if (.not. omp_in_parallel()) threads = omp_get_max_threads()
+    end function threads_for
 
     !Accelerations acc of every body when they are at positions r with velocities
     !v (velocities matter only for relativity)
@@ -19,7 +28,8 @@ contains
         real(dp), intent(out) :: acc(3,sys%n)
         integer :: a, b, i, j
         real(dp) :: dx, dy, dz, r2, w
-        if (sys%nmassive > parallel_threshold) then
+        !accel_large works out each pair twice, so two threads would gain nothing
+        if (threads_for(sys) > 2) then
             call accel_large(sys, r, acc)
         else
             acc = 0
@@ -104,11 +114,19 @@ contains
         logical, intent(in) :: active(sys%n)
         real(dp), intent(inout) :: acc(3,sys%n)
         integer :: i
-        !$omp parallel do private(i) schedule(dynamic,16) if (sys%nmassive > parallel_threshold)
-        do i = 1,sys%n
-            if (active(i)) acc(:,i) = accel_one(sys, r, v, i)
-        end do
-        !$omp end parallel do
+        !Not an OpenMP if clause, which would cost several times the work itself
+        !when there are only a few bodies
+        if (threads_for(sys) > 1) then
+            !$omp parallel do private(i) schedule(dynamic,16)
+            do i = 1,sys%n
+                if (active(i)) acc(:,i) = accel_one(sys, r, v, i)
+            end do
+            !$omp end parallel do
+        else
+            do i = 1,sys%n
+                if (active(i)) acc(:,i) = accel_one(sys, r, v, i)
+            end do
+        end if
     end subroutine accel_active
 
     pure function accel_one(sys, r, v, i) result(acc)
