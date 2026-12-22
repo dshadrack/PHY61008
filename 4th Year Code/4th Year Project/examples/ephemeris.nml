@@ -1,0 +1,10 @@
+! Predict the planets' positions in 2050 as closely as possible, with the Moon as
+! its own body. final_state holds the answer
+&settings
+  method = 'radau'
+  bodies = 'examples/solar_system_moon_J2000.txt'
+  years = 50
+  relativity = .true.
+  outputs = 100
+  final_state = 'solar_system_2050.txt'
+/

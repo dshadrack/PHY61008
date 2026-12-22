@@ -1,0 +1,11 @@
+! 16 passing stars, each meeting the planets at different points of their orbits
+&settings
+  method = 'radau'
+  bodies = 'examples/passing_star.txt'
+  randomise = .true.
+  runs = 16
+  seed = 1
+  years = 1400
+  outputs = 500
+  output = 'passing_star'
+/

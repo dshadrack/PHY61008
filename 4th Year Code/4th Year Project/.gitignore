@@ -1,0 +1,9 @@
+nbody
+nbody.exe
+obj/*.o
+obj/*.mod
+*_orbits.csv
+*_conserved.csv
+*_summary.csv
+*_orbits.png
+*_history.png

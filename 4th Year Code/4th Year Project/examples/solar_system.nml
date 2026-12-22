@@ -1,0 +1,11 @@
+! The real Solar System for 10,000 years, with final positions checked
+! (roughly half a minute). Run from this folder's parent: ./nbody examples/solar_system.nml
+&settings
+  method = 'wh8'
+  bodies = 'examples/solar_system_J2000.txt'
+  years = 1e4
+  relativity = .true.
+  outputs = 2000
+  output = 'solar_system'
+  check_positions = .true.
+/

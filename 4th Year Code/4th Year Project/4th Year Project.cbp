@@ -21,7 +21,7 @@
 				<Option type="1" />
 				<Option compiler="gfortran" />
 				<Compiler>
-					<Add option="-O2" />
+					<Add option="-O3" />
 				</Compiler>
 				<Linker>
 					<Add option="-s" />
@@ -31,7 +31,14 @@
 		<Compiler>
 			<Add option="-Wall" />
 		</Compiler>
+		<Unit filename="constants.f90" />
+		<Unit filename="forces.f90" />
+		<Unit filename="integrator_abm.f90" />
+		<Unit filename="integrator_radau.f90" />
+		<Unit filename="integrator_wh.f90" />
 		<Unit filename="main.f90" />
+		<Unit filename="simulation.f90" />
+		<Unit filename="system.f90" />
 		<Extensions>
 			<lib_finder disable_auto="1" />
 		</Extensions>
